@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only
 FLAGS = -static -no-pie -Werror -s -Os -Wno-unused-result
 
 TARGET ?= exploit

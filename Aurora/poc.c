@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 // gcc poc.c -o poc -static -no-pie -Werror -s -Os -Wno-unused-result
 #define _GNU_SOURCE
 #include <arpa/inet.h>

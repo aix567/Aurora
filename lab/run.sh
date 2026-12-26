@@ -14,17 +14,25 @@ TREE=${TREE:-$HOME/kernels/linux-${VER:-5.17.15}}
 # default: in-tree image, else the saved KASAN image (an O= build runs mrproper
 # and wipes the in-tree one)
 if [ -z "${KERNEL:-}" ]; then
-	for c in "$TREE/arch/x86/boot/bzImage" "$HOME/kernels/bzImage-kasan"; do
-		[ -f "$c" ] && { KERNEL=$c; break; }
-	done
+	if [ "$MODE" = "exploit" ]; then
+		for c in "$HOME/kernels/bzImage-plain" "$HOME/kernels/build-plain/arch/x86/boot/bzImage"; do
+			[ -f "$c" ] && { KERNEL=$c; break; }
+		done
+	else
+		for c in "$TREE/arch/x86/boot/bzImage" "$HOME/kernels/bzImage-kasan"; do
+			[ -f "$c" ] && { KERNEL=$c; break; }
+		done
+	fi
 fi
 
 [ -n "${KERNEL:-}" ] && [ -f "$KERNEL" ] || { echo "no kernel image: run lab/kernel.sh" >&2; exit 1; }
 echo "kernel: $KERNEL"
 [ -f "$HERE/lab/initramfs.cpio.gz" ] || { echo "no initramfs: run lab/rootfs.sh" >&2; exit 1; }
 
-ACCEL=""
-[ -e /dev/kvm ] && ACCEL="-enable-kvm -cpu host"
+ACCEL="-machine accel=kvm:tcg -cpu max"
+if [ -r /dev/kvm ] && [ -w /dev/kvm ] && [ -x /dev/kvm ] && qemu-system-x86_64 -enable-kvm -machine none -display none -monitor none -serial none -S -qmp stdio >/dev/null 2>&1; then
+	ACCEL="-enable-kvm -cpu host"
+fi
 rm -f "$LOG"
 
 set +e

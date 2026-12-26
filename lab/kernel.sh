@@ -24,10 +24,10 @@ cd "$TREE"
 # A 2022 tree on a 2026 toolchain: gcc defaults to C23 (bool/false are keywords)
 # and openssl 4 removed ENGINE_*. Idempotent, both are warnings->errors otherwise.
 if ! grep -q __STDC_VERSION__ include/linux/types.h; then
-	sed -i 's|^typedef _Bool\t\t\tbool;|#if __STDC_VERSION__ < 202311L\ntypedef _Bool\t\t\tbool;\n#endif|' include/linux/types.h
-	sed -i 's|^enum {$|#if __STDC_VERSION__ < 202311L\nenum {|; s|^};$|};\n#endif|' include/linux/stddef.h
+	perl -0pi -e 's|enum \{\n\tfalse\t= 0,\n\ttrue\t= 1\n\};|#if __STDC_VERSION__ < 202311L\nenum {\n\tfalse\t= 0,\n\ttrue\t= 1\n};\n#endif|' include/linux/stddef.h
+	perl -0pi -e 's|typedef _Bool\t\t\tbool;|#if __STDC_VERSION__ < 202311L\ntypedef _Bool\t\t\tbool;\n#endif|' include/linux/types.h
 	sed -i 's|^export REALMODE_CFLAGS|REALMODE_CFLAGS += -std=gnu11\nexport REALMODE_CFLAGS|' arch/x86/Makefile
-	sed -i 's|^HOSTCFLAGS_extract-cert.o = .*|HOSTCFLAGS_extract-cert.o = -DOPENSSL_ENGINE_STUBS $(shell pkg-config --cflags libcrypto 2> /dev/null)|' certs/Makefile
+	sed -i 's|^HOSTCFLAGS_extract-cert.o = |HOSTCFLAGS_extract-cert.o = -DOPENSSL_ENGINE_STUBS |' certs/Makefile
 fi
 
 # the lab target: 5.17.15 carries cefa91b, put the bug back

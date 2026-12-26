@@ -21,6 +21,18 @@ fi
 
 cd "$TREE"
 
+# A 2022 tree on a 2026 toolchain: gcc defaults to C23 (bool/false are keywords)
+# and openssl 4 removed ENGINE_*. Idempotent, both are warnings->errors otherwise.
+if ! grep -q __STDC_VERSION__ include/linux/types.h; then
+	sed -i 's|^typedef _Bool\t\t\tbool;|#if __STDC_VERSION__ < 202311L\ntypedef _Bool\t\t\tbool;\n#endif|' include/linux/types.h
+	sed -i 's|^enum {$|#if __STDC_VERSION__ < 202311L\nenum {|; s|^};$|};\n#endif|' include/linux/stddef.h
+	sed -i 's|^export REALMODE_CFLAGS|REALMODE_CFLAGS += -std=gnu11\nexport REALMODE_CFLAGS|' arch/x86/Makefile
+	sed -i 's|^HOSTCFLAGS_extract-cert.o = .*|HOSTCFLAGS_extract-cert.o = -DOPENSSL_ENGINE_STUBS $(shell pkg-config --cflags libcrypto 2> /dev/null)|' certs/Makefile
+fi
+
+# the lab target: 5.17.15 carries cefa91b, put the bug back
+sed -i 's|if ((next_offset + req_size) > MAX_ACTIONS_BUFSIZE) {|if ((MAX_ACTIONS_BUFSIZE - next_offset) < req_size) { /* CVE-2022-2639: reverted for the lab */|' net/openvswitch/flow_netlink.c
+
 if [ ! -f .config ]; then
 	make -s defconfig
 	./scripts/config -e OPENVSWITCH -e KASAN -e KASAN_GENERIC \
@@ -28,7 +40,8 @@ if [ ! -f .config ]; then
 		-e DEVTMPFS -e DEVTMPFS_MOUNT -e BLK_DEV_INITRD -e RD_GZIP \
 		-e TMPFS -e PROC_FS -e SYSFS -e SERIAL_8250 -e SERIAL_8250_CONSOLE \
 		-e MAGIC_SYSRQ -e PANIC_ON_OOPS -e KALLSYMS -e KALLSYMS_ALL \
-		-e NET -e INET -e UNIX -d MODULES
+		-e NET -e INET -e UNIX -e USER_NS -e CHECKPOINT_RESTORE -d MODULES \
+		-d WERROR
 	make -s olddefconfig
 fi
 

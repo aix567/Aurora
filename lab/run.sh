@@ -11,9 +11,16 @@ LOG=${LOG:-$HERE/lab/last-run.log}
 MODE=${MODE:-poc}
 TIMEOUT=${TIMEOUT:-300}
 TREE=${TREE:-$HOME/kernels/linux-${VER:-5.17.15}}
-KERNEL=${KERNEL:-$TREE/arch/x86/boot/bzImage}
+# default: in-tree image, else the saved KASAN image (an O= build runs mrproper
+# and wipes the in-tree one)
+if [ -z "${KERNEL:-}" ]; then
+	for c in "$TREE/arch/x86/boot/bzImage" "$HOME/kernels/bzImage-kasan"; do
+		[ -f "$c" ] && { KERNEL=$c; break; }
+	done
+fi
 
-[ -f "$KERNEL" ] || { echo "no kernel at $KERNEL: run lab/kernel.sh" >&2; exit 1; }
+[ -n "${KERNEL:-}" ] && [ -f "$KERNEL" ] || { echo "no kernel image: run lab/kernel.sh" >&2; exit 1; }
+echo "kernel: $KERNEL"
 [ -f "$HERE/lab/initramfs.cpio.gz" ] || { echo "no initramfs: run lab/rootfs.sh" >&2; exit 1; }
 
 ACCEL=""

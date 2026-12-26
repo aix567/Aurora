@@ -13,6 +13,9 @@ drops to uid 1000 and grades the run.
     MODE=exploit KERNEL=~/kernels/build-plain/arch/x86/boot/bzImage ./lab/run.sh
 
 `run.sh` exits 0 only on a passing verdict and keeps the console log in `last-run.log`.
+With no `KERNEL=` it uses the in-tree image, or `~/kernels/bzImage-kasan` if an `O=`
+build has since run `mrproper` and wiped the in-tree one; it prints which kernel it
+booted so a run can never be mistaken for the wrong one.
 
 ## Why 5.17.15 plus a revert
 

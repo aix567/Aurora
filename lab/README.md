@@ -8,9 +8,8 @@ drops to uid 1000 and grades the run.
     MODE=poc ./lab/run.sh    # expect a KASAN slab-out-of-bounds — 4 s
 
     # the LPE needs a non-KASAN kernel: redzones break the msg_msg feng shui
-    ./lab/kernel.sh          # then, in a second output dir:
-    make -C ~/kernels/linux-5.17.15 O=~/kernels/build-plain olddefconfig
-    MODE=exploit KERNEL=~/kernels/build-plain/arch/x86/boot/bzImage ./lab/run.sh
+    ./lab/kernel.sh && ./lab/plain.sh
+    MODE=exploit ./lab/run.sh          # picks ~/kernels/bzImage-plain
 
 `run.sh` exits 0 only on a passing verdict and keeps the console log in `last-run.log`.
 With no `KERNEL=` it uses the in-tree image, or `~/kernels/bzImage-kasan` if an `O=`

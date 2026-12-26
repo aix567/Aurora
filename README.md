@@ -6,7 +6,9 @@ slab allocation, corrupts an adjacent `msg_msg`, and reaches a root shell throug
 veritas501's pipe primitive — so no KASLR leak and no SMAP/SMEP/KPTI bypass is
 needed.
 
-Status: **lab and CI in progress.** The exploit works on the kernels listed below.
+Status: **reproduced end to end in this repo.** `lab/` builds a vulnerable kernel,
+boots it in QEMU and grades the run: `MODE=poc` produces the KASAN report below,
+`MODE=exploit` returns a root shell from uid 1000. Both have logs in `docs/`.
 
 <img width="1138" height="1068" alt="success" src="https://github.com/user-attachments/assets/b7d153cf-dc0e-4bd5-aa8e-6c5ee5e65ecb" />
 
@@ -31,8 +33,17 @@ Upstream fix:
 
     if ((next_offset + req_size) > MAX_ACTIONS_BUFSIZE)
 
-Full analysis: `docs/root-cause.md` (in progress), alongside a captured KASAN trace
-in `docs/kasan-trace.txt`.
+Full analysis: `docs/root-cause.md`. Captured KASAN report: `docs/kasan-trace.txt`.
+Successful LPE run: `docs/exploit-run.txt`.
+
+## Lab (no hardware, ~25 min first build, 4 s per run afterwards)
+
+    ./lab/kernel.sh                  # 5.17.15 + KASAN, fix reverted
+    ./lab/rootfs.sh                  # 2.4 MB initramfs
+    MODE=poc ./lab/run.sh            # PASS = KASAN slab-out-of-bounds in reserve_sfa_size
+
+The LPE wants a non-KASAN kernel (redzones break the feng shui); see `lab/README.md`
+for that path and for the four config options the exploit needs.
 
 ## Build
 
@@ -52,12 +63,16 @@ up first**, restore it after.
 
 ## Verified on
 
-| kernel | result |
-|---|---|
-| 5.17 | TODO — lab in progress |
-| 5.13 | works, manual |
-| 5.4 | works, manual |
-| 4.18 | works, manual |
+| kernel | KASAN | LPE | evidence |
+|---|---|---|---|
+| 5.17.15, fix reverted | PASS | PASS (uid 1000 -> euid 0) | `docs/kasan-trace.txt`, `docs/exploit-run.txt` |
+| 5.13 | manual | manual | — |
+| 5.4 | manual | manual | — |
+| 4.18 | manual | manual | — |
+
+5.17.15 is stable and already contains the fix; the lab reverts that one hunk. Stock
+5.17.15 prints `Flow action size exceeds max 32768` and no splat, which is why the
+version ranges in the CVE text are only half the story.
 
 ## How it works
 

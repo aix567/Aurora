@@ -7,6 +7,7 @@
 #                          KASAN redzones make the msg_msg feng shui unreliable)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
+. "$HERE/lab/env.conf" 2>/dev/null || true
 LOG=${LOG:-$HERE/lab/last-run.log}
 MODE=${MODE:-poc}
 TIMEOUT=${TIMEOUT:-300}
@@ -29,10 +30,16 @@ fi
 echo "kernel: $KERNEL"
 [ -f "$HERE/lab/initramfs.cpio.gz" ] || { echo "no initramfs: run lab/rootfs.sh" >&2; exit 1; }
 
-ACCEL="-machine accel=kvm:tcg -cpu max"
-if [ -r /dev/kvm ] && [ -w /dev/kvm ] && [ -x /dev/kvm ] && qemu-system-x86_64 -enable-kvm -machine none -display none -monitor none -serial none -S -qmp stdio >/dev/null 2>&1; then
-	ACCEL="-enable-kvm -cpu host"
+# KVM only when it actually opens: the probe parks on -S, so a 124 from timeout is
+# success and only a real error falls back to TCG.
+if [ -z "${ACCEL:-}" ]; then
+	rc=0
+	if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+		timeout 3 qemu-system-x86_64 -accel kvm -machine pc -nodefaults -display none -S >/dev/null 2>&1 || rc=$?
+	fi
+	if [ "$rc" = 0 ] || [ "$rc" = 124 ]; then ACCEL="-enable-kvm -cpu host"; else ACCEL="-accel tcg -cpu max"; fi
 fi
+echo "accel: $ACCEL"
 rm -f "$LOG"
 
 set +e
